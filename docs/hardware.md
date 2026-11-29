@@ -29,8 +29,9 @@ the network (see [troubleshooting.md](troubleshooting.md#the-pi-does-not-join-th
 
 **Raspberry Pi Zero 2 W.** Small enough to hide behind a frame (65 × 30 mm), with Wi-Fi
 built in and no fan, so it is silent. Its quad-core 64-bit processor and 512 MB of memory
-are meant to be enough for one update a minute; `zurich-air doctor` reports how long a
-frame takes to draw on the device. It runs the standard 64-bit Raspberry Pi OS, so the
+leave room to spare for one update a minute, at least in mock mode: on the device,
+`zurich-air doctor` drew its test frame in 49 ms, and with the service running the whole
+system used about 160 MB of memory. It runs the standard 64-bit Raspberry Pi OS, so the
 Python packages Zurich Air uses install ready-made instead of being compiled on the device.
 Raspberry Pi states it will stay in production until at least January 2030. Its Wi-Fi is
 2.4 GHz only, which matters when choosing a network (see

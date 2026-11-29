@@ -5,12 +5,14 @@ as a service, headless (no monitor or keyboard). It then prepares the Pi for the
 the home it will live in.
 
 > [!NOTE]
-> **What has been tested.** This guide was written before the hardware arrived. Sections
-> marked **Untested** follow the Raspberry Pi, Debian and NetworkManager documentation
-> and the source code of Raspberry Pi Imager 2.0, but have not yet been run on a Zurich
-> Air device. The install script and the service file are checked off-device only:
-> static tests, `bash -n`, ShellCheck where it is installed, and a dry run with `apt`,
-> `sudo` and `systemctl` stubbed out.
+> **What has been tested.** Steps 1 to 5, and adding a second Wi-Fi network in step 6,
+> were followed on a Raspberry Pi Zero 2 W on 29 November 2026, with Raspberry Pi Imager
+> 2.0.12 on macOS and Raspberry Pi OS Lite (64-bit, Debian 13 "trixie"). The install
+> script worked first time, `zurich-air doctor` passed all its checks, and after a reboot
+> the service started by itself. Not yet tried on a Zurich Air device: the Windows and
+> Linux instructions in step 1, the optional extras in step 6 (connection priorities,
+> automatic security updates, remote help), updating later, and the watchdog. These follow
+> the Raspberry Pi, Debian and NetworkManager documentation.
 >
 > The e-paper backend is not written yet: it lands once the panel has arrived and been
 > inspected. Until then the service runs in **mock mode** and draws each frame to
@@ -39,7 +41,12 @@ listed in [hardware.md](hardware.md).
 5. **Install Zurich Air** with one script, then check it with `zurich-air doctor`.
 6. **Before gifting:** add the Wi-Fi of the Pi's future home.
 
-Plan on about an hour, most of it waiting for downloads and updates.
+Steps 4 and 5 can also run as [one command](#quick-path-steps-4-and-5-in-one-command) from
+your computer.
+
+Plan on about an hour, most of it waiting for downloads and updates. With a fast internet
+connection it can be quicker: when the guide was first tested, steps 4 and 5 together took
+about 10 minutes, including a 224 MB system upgrade.
 
 ### Checklist
 
@@ -184,16 +191,31 @@ fallback for everything above:
   **Maximise Compatibility** (spelt "Maximize" in US English). The latter switches the
   hotspot to 2.4 GHz. The network name is your iPhone's name.
 - **Android:** in the hotspot settings, set the band (often called **AP band**) to
-  **2.4 GHz**. The exact menu names vary by manufacturer.
+  **2.4 GHz**. The exact menu names vary by manufacturer. On a Google Pixel, turn on
+  **Extend compatibility** (Settings → **Network & internet** → **Hotspot & tethering** →
+  **Wi-Fi hotspot**).
+- **Security:** if the phone offers a choice, keep **WPA2/WPA3-Personal** or
+  **WPA2-Personal** rather than **WPA3-Personal** alone. The Zero 2 W's Wi-Fi may not
+  connect reliably to a network that allows WPA3 only.
 
 Then connect your computer to the same hotspot.
 
 ## 2. Flash the microSD card
 
-> [!NOTE]
-> **Untested** on this device. The screen and button names below were checked against the
-> Raspberry Pi documentation and the source code of Imager 2.0.12; small differences in
-> later versions are possible.
+The screen and button names below are those of Imager 2.0.12; small differences in later
+versions are possible.
+
+> [!WARNING]
+> **Choose Raspberry Pi OS Lite.** Imager's list of operating systems starts with the
+> desktop version, **Raspberry Pi OS (64-bit)**, and it is easy to pick by mistake. On a
+> Zero, with 512 MB of memory, the desktop version starts a graphical desktop at boot that
+> nobody will ever see. In a test, three minutes after boot it used 206 MB of the 415 MB
+> of memory available and about 107 MB of swap, and took 5.1 GB of the card; with Lite it
+> was about 138 MB, almost no swap and 2.3 GB.
+>
+> To check after the first boot, run `systemctl get-default` on the Pi (see [step
+> 3](#check-that-it-is-lite)). It must print `multi-user.target`. If it prints
+> `graphical.target`, flash the card again with Lite; Imager remembers your settings.
 
 Insert the microSD card into your computer and open **Raspberry Pi Imager**. Imager leads
 you through a series of steps, listed on the left. Move on with **Next**; **Back** returns
@@ -205,7 +227,8 @@ to the previous step.
    choose that one. Instead, select the category **Raspberry Pi OS (other)**, then
    **Raspberry Pi OS Lite (64-bit)**, described as "A port of Debian Trixie with no desktop
    environment". Then **Next**.
-   - It must be **Lite**: no desktop, because the Zero has 512 MB of memory.
+   - It must be **Lite**: no desktop, because the Zero has 512 MB of memory (see the
+     warning above).
    - It must be **64-bit**: the Python packages Zurich Air installs come ready-made for
      64-bit ARM; on 32-bit they would have to be compiled on the Pi.
    - Do not choose the entries marked **Legacy** (based on the older Debian 12
@@ -271,9 +294,6 @@ do not format the card.
 
 ## 3. First boot and SSH
 
-> [!NOTE]
-> **Untested** on this device.
-
 ### Power on
 
 1. Push the microSD card into the slot on the Pi (contacts facing the board) until it sits
@@ -285,8 +305,9 @@ do not format the card.
 
 The green LED on the board lights up and flickers while the Pi reads the card. On its
 first start the Pi enlarges the file system to fill the card, applies your Imager settings
-and joins the Wi-Fi; it may restart once on its own. This usually takes a few minutes. Do
-not unplug it during this time.
+and joins the Wi-Fi; it may restart once on its own. This usually takes a few minutes:
+with Raspberry Pi OS Lite, the test device was ready for SSH after between one and a half
+and five minutes. Do not unplug it during this time.
 
 - **No light at all:** check that the supply is in **PWR IN** and plugged in.
 - **A regular, repeating blink pattern** instead of irregular flickering usually means the
@@ -338,6 +359,9 @@ key's passphrase, not the Pi's password). You are in when the prompt changes to
 > ```sh
 > ssh-keygen -R zurich-air.local
 > ```
+>
+> Do this only after a re-flash you did yourself. Otherwise, find out why the identity
+> changed before you connect.
 
 Optionally, add an entry to `~/.ssh/config` *on your computer* so that `ssh zurich-air` is
 enough from now on:
@@ -348,6 +372,19 @@ Host zurich-air
     User <user>
 ```
 
+### Check that it is Lite
+
+```sh
+systemctl get-default
+```
+
+It must print `multi-user.target`. If it prints `graphical.target`, the desktop version
+was flashed by mistake (see the warning in [step 2](#2-flash-the-microsd-card)): flash the
+card again with **Raspberry Pi OS Lite (64-bit)** before you go on. Imager remembers your
+settings, so only the writing takes time. On your first login afterwards, SSH warns that
+the remote host identification has changed; remove the old entry with
+`ssh-keygen -R zurich-air.local` *on your computer*, as described [above](#log-in).
+
 ### Check that SSH refuses passwords
 
 On the Pi:
@@ -356,7 +393,9 @@ On the Pi:
 sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
 ```
 
-Both lines should end in `no`. If `passwordauthentication yes` appears, turn it off. Keep
+Both lines should end in `no`. With the key set up in Imager, password login is normally
+off already: on the test device, a login without the key was refused with
+`Permission denied (publickey)`. If `passwordauthentication yes` appears, turn it off. Keep
 this session open and try a new login from a second terminal before you close it:
 
 ```sh
@@ -377,8 +416,39 @@ zone is wrong: `sudo timedatectl set-timezone Europe/Zurich`. The system locale
 
 ## 4. Update the system and enable SPI
 
-> [!NOTE]
-> **Untested** on this device.
+Steps 4 and 5 update the system, enable SPI and install Zurich Air. You can run them as one
+command from your computer (the quick path) or step by step; both do the same.
+
+### Quick path: steps 4 and 5 in one command
+
+*On your computer*, with `<user>` replaced by your user name (one line):
+
+```sh
+ssh -t <user>@zurich-air.local 'sudo apt update && sudo apt full-upgrade -y && sudo raspi-config nonint do_spi 0 && sudo apt install -y git && git clone https://github.com/nandometzger/zurich-air.git ~/zurich-air && ~/zurich-air/scripts/install-pi.sh && sudo reboot'
+```
+
+`-t` gives the commands a terminal, so that `sudo` can ask for a password. When you see
+`[sudo] password for <user>:`, type the password you chose in Imager and press Enter.
+Nothing appears while you type, not even dots; that is normal. It may ask again later in
+the run. Each `&&` runs the next command only if the previous one succeeded: if one fails,
+the line stops there and the Pi does not reboot.
+
+It ends with the report of `zurich-air doctor` (see
+[Check the installation](#check-the-installation)), then the Pi reboots and the connection
+closes with `Connection to zurich-air.local closed by remote host.` That is expected. If
+the closing notes say that SPI is off, that is because SPI takes effect only with that
+reboot. When the guide was first tested, the whole line took about 10 minutes, including a
+224 MB upgrade on a fast connection; a slower connection or a larger upgrade takes longer.
+
+Wait a minute, log in again with `ssh <user>@zurich-air.local`, check SPI as at the end of
+[Step by step](#step-by-step) below, and continue with
+[Check the installation](#check-the-installation). Zurich Air starts by itself after the
+reboot.
+
+Run the line only once: a second time, `git clone` stops because `~/zurich-air` already
+exists. To run the installer again, use `~/zurich-air/scripts/install-pi.sh` on its own.
+
+### Step by step
 
 ```sh
 sudo apt update && sudo apt full-upgrade -y
@@ -400,9 +470,8 @@ ls -l /dev/spidev*
 
 ## 5. Install Zurich Air
 
-> [!NOTE]
-> **Untested on a Pi.** The script has only been dry-run with `apt`, `sudo` and
-> `systemctl` stubbed out.
+If you took the [quick path](#quick-path-steps-4-and-5-in-one-command), Zurich Air is
+already installed: continue with [Check the installation](#check-the-installation).
 
 Run these three commands as your normal user (not with `sudo` in front):
 
@@ -428,6 +497,9 @@ The script asks for nothing except, possibly, your password for `sudo`. It:
    at boot and (re)starts it;
 7. checks the result with `zurich-air doctor` (below).
 
+On Raspberry Pi OS Lite (64-bit), the packages in the first step were all present on the
+test device once `git` was installed, and the script said `apt packages already installed`.
+
 Run `~/zurich-air/scripts/install-pi.sh --help` for its options (another directory, a
 different branch, or `--no-pull` to try local changes). Running it again is safe.
 
@@ -447,6 +519,10 @@ cd ~/zurich-air
 
 Add `--offline` to skip the test requests, for example when you run it several times in a
 row.
+
+On the test device all 12 checks passed. Font rendering reported `400x300 frame in 49 ms`
+on the Pi Zero 2 W. The test request to adsb.lol took about 4 seconds and the one to
+adsb.fi a fifth of a second; response times vary from one request to the next.
 
 Then watch the service at work:
 
@@ -490,9 +566,6 @@ See [data-sources.md](data-sources.md) for the services Zurich Air uses and thei
 
 ## 6. Before gifting: add the Wi-Fi of the new home
 
-> [!NOTE]
-> **Untested** on this device.
-
 The Pi will live on a different Wi-Fi network from the one you set it up on. Add that
 network now, while you can still reach the Pi. You need its name (SSID) and password, and
 it must offer 2.4 GHz.
@@ -501,12 +574,20 @@ it must offer 2.4 GHz.
 sudo nmtui
 ```
 
+or, *on your computer*, in one go (`-t` gives `nmtui` the terminal it needs):
+
+```sh
+ssh -t <user>@zurich-air.local sudo nmtui
+```
+
 In the text interface (arrow keys and Enter to move, Tab between fields):
-**Edit a connection** → **Add** → **Wi-Fi** → **Create**. Enter a profile name, the
-**SSID**, **Security** "WPA & WPA2 Personal" (or "WPA3 Personal" if that is all the
-network offers) and the **Password**. Leave "Automatically connect" and "Available to all
-users" ticked, choose **OK**, then **Back** and **Quit**. The Pi keeps its current
-connection; the new profile is used when that network is in range.
+**Edit a connection** → **Add** → **Wi-Fi** → **Create**. Enter a profile name and the
+**SSID**. **Security** starts at `<None>`, and until you change it the form has no
+password field: select `<None>` and choose **WPA & WPA2 Personal** (or **WPA3 Personal**
+if that is all the network offers). A **Password** field appears; enter the password.
+Leave "Automatically connect" and "Available to all users" ticked, choose **OK**, then
+**Back** and **Quit**. The Pi keeps its current connection; the new profile is used when
+that network is in range.
 
 Type the password into the `nmtui` form rather than into a command: that way it never
 lands in your shell history. NetworkManager stores it in
@@ -530,13 +611,41 @@ sudo nmcli connection modify "<profile name>" connection.autoconnect-priority 10
 ```
 
 The list should show both Wi-Fi profiles with `AUTOCONNECT` `yes`; the active one has
-`wlan0` under `DEVICE`. If the new home is in another country, also set its Wi-Fi country
-code, for example `sudo raspi-config nonint do_wifi_country DE`.
+`wlan0` under `DEVICE`. The profile Imager created is named `netplan-wlan0-` followed by
+the network name. If the new home is in another country, also set its Wi-Fi country code,
+for example `sudo raspi-config nonint do_wifi_country DE`.
+
+When the network in use disappears, NetworkManager falls back to another saved one in
+range. In a test with a phone hotspot as the second profile, the Pi was back on the home
+network within about 35 seconds of the hotspot being switched off, and Zurich Air did not
+miss a single update, neither then nor when switching to the hotspot.
 
 **If you do not know the password yet:** also add your phone's hotspot as a profile (see
 [Choose the Wi-Fi to set up on](#choose-the-wi-fi-to-set-up-on) for the 2.4 GHz setting).
 On site, turn the hotspot on, join it with your laptop, `ssh <user>@zurich-air.local` and
 add the home network with `sudo nmtui` there.
+
+### Try the switch (optional)
+
+With a phone hotspot saved as a second profile, you can see the Pi change networks before
+you hand it over:
+
+1. Log in to the Pi from your computer, still on the home network, and turn the hotspot
+   on.
+2. Switch the Pi to the hotspot:
+
+   ```sh
+   sudo nmcli connection up "<profile name>"
+   ```
+
+   The Pi leaves the home network, so your SSH session freezes or drops. To close a frozen
+   session, press Enter, then `~` and `.`.
+3. Connect your computer to the hotspot and log in again with
+   `ssh <user>@zurich-air.local`.
+4. Turn the hotspot off. The Pi returns to the home network by itself. Connect your
+   computer to the home network again and log in to check.
+
+`journalctl -u zurich-air --since "15 min ago"` then shows whether any update was missed.
 
 ### Hand-over checklist
 
@@ -561,10 +670,13 @@ If it shows `"0"` or nothing, turn it on with
 
 From your home, `ssh` will not reach the Pi behind someone else's router.
 [Raspberry Pi Connect](https://www.raspberrypi.com/documentation/services/connect.html)
-offers a remote shell through your Raspberry Pi ID without router changes: on the Lite OS,
-install `rpi-connect-lite` and follow that page. It is a hosted service, so weigh the
-convenience against giving a third party a path into the device. Not tried with Zurich Air
-yet.
+offers a remote shell through your Raspberry Pi ID without router changes. Current
+Raspberry Pi OS Lite images already include it as the package `rpi-connect-lite` (the
+upgrade in step 4 may list it); follow that page to set it up. Its installer adds that on
+Raspberry Pi OS Lite you should enable user lingering for your user, with
+`loginctl enable-linger`, which lets your user's services run while nobody is logged in.
+It is a hosted service, so weigh the convenience against giving a third party a path into
+the device. Not tried with Zurich Air yet.
 
 ## 7. Updating later
 
@@ -632,8 +744,10 @@ rm -rf ~/zurich-air
 ## Running unattended
 
 > [!NOTE]
-> **Untested on a Pi.** The behaviour below is covered by the test suite; the systemd parts
-> (the watchdog) have not yet been seen on a Zurich Air device.
+> The behaviour below is covered by the test suite. On a Pi Zero 2 W, the service has been
+> seen starting by itself after a reboot and updating every minute; the watchdog
+> restarting a hung process and a start without a network have not yet been tried on a
+> Zurich Air device.
 
 **What the log says.** One line per update, as above, and once an hour a summary:
 

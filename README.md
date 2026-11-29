@@ -161,8 +161,8 @@ card to a running service:
 > [!IMPORTANT]
 > The e-paper backend lands once the panel has been inspected (Milestone 6). Until then
 > the Pi runs in **mock mode** and draws each frame to `~/zurich-air/previews/latest.png`.
-> The guide was written before the hardware arrived: steps not yet run on a device are
-> marked *Untested*. If something differs on yours, please
+> The guide has been followed on a real Pi Zero 2 W (November 2026); the parts not yet
+> tried on a device say so. If something differs on yours, please
 > [open an issue](https://github.com/nandometzger/zurich-air/issues).
 
 ## Configuration
@@ -231,8 +231,10 @@ v1 is due by Christmas 2026.
 - [x] Reliability: watchdog, quiet hours, outage handling, `zurich-air doctor`
 - [x] Documentation
 - [x] From v2: the airport line and verified routes (pending verification on the device)
+- [x] Installed from the guide on a real Pi Zero 2 W: starts at boot, 49 ms per frame,
+  Wi-Fi fallback
 - [ ] E-paper backend, once the panel has been inspected (Milestone 6)
-- [ ] Verification on the device: watchdog, boot with and without network, render time
+- [ ] Verification on the device: watchdog, boot without network, a full day of operation
 - [ ] The frame (Milestone 8)
 - [ ] Final docs with photos
 

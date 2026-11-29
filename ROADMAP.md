@@ -40,6 +40,12 @@ on the Pi.
 - [x] **`zurich-air doctor`.** A setup self-check, run at the end of every install.
 - [x] **Documentation.** Reading the display, hardware, Pi setup, configuration,
   troubleshooting, how it works, data sources and development.
+- [x] **Installed on a real Pi** (29 November 2026). The Pi guide was followed on a
+  Raspberry Pi Zero 2 W with Raspberry Pi OS Lite (64-bit, Debian 13 "trixie"): the
+  install script worked first time and `zurich-air doctor` passed every check, with a
+  frame rendered in 49 ms. After a reboot the service started by itself and updated every
+  minute without a restart. Switching to a phone hotspot and back, the Pi returned to the
+  home Wi-Fi on its own within about 35 seconds, and not a single update was missed.
 
 **Open**
 
@@ -51,11 +57,11 @@ on the Pi.
     applies;
   - a neutral screen on shutdown, so that a stopped device never shows a frozen "live"
     picture.
-- [ ] **Verification on the device.** Install from the guide on a real Pi and remove the
-  *Untested* marks that hold. Then check that the watchdog really restarts a hung
-  process, that the device boots with and without a network and shows the right state,
-  and how long a frame takes to render on the Pi Zero 2 W (`zurich-air doctor` reports
-  it).
+- [ ] **Verification on the device.** The install, the start at boot, the render time and
+  the Wi-Fi fallback are done (see above). Still to check:
+  - that the watchdog really restarts a hung process;
+  - that the device boots without a network and shows the right state;
+  - a full day of operation.
 - [ ] **The frame** (Milestone 8): choose it, mount the panel and the Pi, route the power
   cable.
 - [ ] **Final documentation with photos** of the real device, and measured power draw in

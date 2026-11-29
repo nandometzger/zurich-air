@@ -64,6 +64,28 @@ computer's own disks, and writing to one of those destroys it.
 **Raspberry Pi OS (other)**; the Lite (64-bit) entry is inside. Avoid the entries marked
 **Legacy**.
 
+### Installed the desktop version by mistake
+
+`systemctl get-default` prints `graphical.target` instead of `multi-user.target`. The Pi
+may feel slow, and `free -h` shows swap in use soon after boot.
+
+**Cause.** The desktop version, **Raspberry Pi OS (64-bit)**, was flashed instead of
+**Raspberry Pi OS Lite (64-bit)**; it comes first in Imager's list. It starts a graphical
+desktop at boot that nobody sees on a headless Pi. In a test, three minutes after boot it
+used 206 MB of the Zero's 415 MB of available memory and about 107 MB of swap, against
+about 138 MB and almost no swap with Lite, and it took 5.1 GB of the card instead of
+2.3 GB.
+
+**Fix.** Flash the card again with Raspberry Pi OS Lite (64-bit), as in
+[step 2 of the Pi guide](raspberry-pi.md#2-flash-the-microsd-card). Imager remembers your
+settings. SSH then warns about the Pi's new identity: see
+[SSH says "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!"](#ssh-says-warning-remote-host-identification-has-changed).
+
+As a stopgap, `sudo systemctl set-default multi-user.target` followed by `sudo reboot`
+stops the desktop from starting, which frees the memory. The desktop packages stay
+installed, though, take up space on the card and keep being updated with every upgrade;
+flashing Lite is the real fix.
+
 ### Writing or verifying fails
 
 **Cause.** A faulty or counterfeit card, a loose card reader, or a download problem.

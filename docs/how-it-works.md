@@ -638,7 +638,8 @@ requests together add at most 15 s (`MAX_EXTRA_S` in `extras.py`). Each timeout 
 blocking socket operation; DNS lookups are not covered. `tests/test_deploy_files.py`
 checks that this worst case stays at least 20 s below `update.interval_s`, leaving time
 for DNS and the panel, and `tests/test_extras.py` that the 15 s stay within a quarter of
-the interval. The runway inference and the route checks take a few milliseconds.
+the interval. The runway inference and the route checks take a few milliseconds, and on a
+Pi Zero 2 W `zurich-air doctor` rendered its test frame in 49 ms.
 
 **Watchdog.** The systemd service is of `Type=notify`. The app reports `READY=1` when it
 starts, `WATCHDOG=1` after every update and at least every 60 seconds while it waits
