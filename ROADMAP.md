@@ -67,14 +67,18 @@ is done, including the e-paper panel and the frame: the device hangs, or rather 
 - [x] **Since then.** Place labels on the radar (`[[radar.places]]`) with cartographic
   placement, a retry back-off for the METAR, a route cache that survives power cuts (fsync,
   orphan cleanup) and a printable manual that also comes as a postcard edition for
-  borderless photo printers.
+  borderless photo printers. The welcome card can also show a flight number and a seat, and
+  its message keeps the line breaks it is given.
+- [x] **Watchdog tested on the device** on 20 December 2026: the app was frozen with
+  `SIGSTOP`; 5 minutes later systemd reported the watchdog timeout, killed it and started it
+  again, and the new process drew a full frame within 3 seconds of starting.
 
 **Still open**
 
-- [ ] **Verification on the device.** The install, the start at boot, the render time and
-  the Wi-Fi fallback are done (see above). Still to check:
-  - that the watchdog really restarts a hung process;
-  - that the device boots without a network and shows the right state;
+- [ ] **Verification on the device.** The install, the start at boot, the render time, the
+  Wi-Fi fallback and the watchdog are done (see above). Still to check:
+  - that the device boots without a network and shows the right state (the code path has
+    tests: the welcome card, then WAITING FOR DATA until the clock and data arrive);
   - a full day of operation.
 - [ ] **Measured power draw** in place of the published figures.
 
