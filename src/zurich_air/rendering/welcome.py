@@ -281,8 +281,8 @@ def render_welcome(config: Config, welcome: WelcomeConfig, now: datetime | None)
         last_row.insert(0, ("DATE", card_date(now, config.location.timezone)))
     if fields["seat"]:
         last_row.append(("SEAT", fields["seat"]))
-    columns = (main.left, card.to_column, card.seat_column)
-    for x, (label, value) in zip(columns, last_row, strict=False):  # as many as there are
+    columns = (main.left, card.to_column, card.seat_column)[: len(last_row)]
+    for x, (label, value) in zip(columns, last_row, strict=True):  # never drops a field
         field(x, 2, label, value)
 
     _draw_message(draw, card, fields["message"], fields["signed"])
