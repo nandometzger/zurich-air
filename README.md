@@ -259,8 +259,10 @@ v1 is finished: the device was built, framed and verified in December 2026.
 - [x] The frame: a light oak picture frame with a card mat cut at home, see
   [Hardware](docs/hardware.md#frame-and-assembly)
 - [x] Final docs with photos of the real device
-- [ ] Still open: the watchdog restarting a hung process, a boot without a network, and the
-  measured power draw
+- [x] Watchdog tested on the device: a hung app is stopped and restarted by systemd, with a
+  fresh frame about 6 minutes after the hang
+- [ ] Still open: a boot without a network on the device (the code path has tests), a full
+  day of operation, and the measured power draw
 
 [ROADMAP.md](ROADMAP.md) has the details and ideas for later, such as a receiver of its
 own and a logbook of the day at ZRH.
