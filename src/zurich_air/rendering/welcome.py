@@ -44,8 +44,6 @@ SAMPLE = WelcomeConfig(
     gate="A1",
     message="Enjoy watching the planes",
     signed="SAM",
-    flight="ZA 101",
-    seat="12A",
 )
 MESSAGE_LINES = 3
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")

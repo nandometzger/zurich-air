@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -414,6 +415,9 @@ def test_preview_welcome_scene(tmp_path):
     assert main(["preview", "--scene", "welcome", "--out", str(tmp_path), "--scale", "2"]) == 0
     with Image.open(tmp_path / "welcome.png") as image:
         assert image.size == (400, 300)
+        # without a [welcome] table: the sample card, pixel for pixel as before FLIGHT and SEAT
+        digest = hashlib.sha256(image.convert("1").tobytes()).hexdigest()
+    assert digest == "e07d46a09f9570adeed2679b583bdf86b4bf971d8d57e2a354ad22f7f475cc35"
     assert (tmp_path / "welcome@2x.png").exists()
 
 

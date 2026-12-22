@@ -527,9 +527,11 @@ def _save_screen(image: Image.Image, out: Path, name: str) -> list[Path]:
 
 
 def render_welcome_doc(config: Config, out: Path) -> list[Path]:
-    """The welcome card with its sample values, for docs/reading-the-display.md."""
+    """The welcome card with its sample values and a flight and seat, for
+    docs/reading-the-display.md."""
     now = synthetic.scene("typical").now
-    return _save_screen(render_welcome(config, SAMPLE, now), out, "welcome.png")
+    welcome = dataclasses.replace(SAMPLE, flight="ZA 101", seat="12A")
+    return _save_screen(render_welcome(config, welcome, now), out, "welcome.png")
 
 
 def render_greeting(config: Config, out: Path) -> list[Path]:
