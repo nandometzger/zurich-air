@@ -81,8 +81,9 @@ def test_the_card_is_unchanged_pixel_for_pixel(welcome, now, digest):
 
 def test_card_shows_the_boarding_pass_fields(recorded_text):
     texts = card_texts(recorded_text, Config(), SAMPLE, T)
-    assert {"BOARDING PASS", "PASSENGER", "FROM", "TO", "DATE", "GATE", "ALEX", "ZRH",
-            "WINTERTHUR", "A1", "24 DEC 2026", "SAM"} <= set(texts)  # fmt: skip
+    assert {"BOARDING PASS", "PASSENGER", "FLIGHT", "FROM", "TO", "DATE", "GATE", "SEAT",
+            "ALEX", "ZA 101", "ZRH", "WINTERTHUR", "A1", "12A", "24 DEC 2026",
+            "SAM"} <= set(texts)  # fmt: skip
     assert "Enjoy watching the planes" in texts  # the message keeps its case
 
 
@@ -330,7 +331,7 @@ def test_a_line_break_in_the_toml_starts_a_new_line(tmp_path, recorded_text):
 def test_fit_checks_the_card_only_when_there_is_one():
     message = r"^welcome\.gate: 'W{40}' is 520 px wide; the card has room for 60 px$"
     with pytest.raises(ConfigError, match=message):
-        Config(welcome=dataclasses.replace(SAMPLE, gate="W" * 40))
+        Config(welcome=dataclasses.replace(PLAIN, gate="W" * 40))
     assert fit.welcome_problems(Config(welcome=SAMPLE)) == fit.welcome_problems(Config()) == []
 
 

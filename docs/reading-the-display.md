@@ -261,11 +261,12 @@ daylight saving time and the solstices, and anniversaries from the history of av
 
 **The welcome card.** When the display is plugged in (within five minutes of the Pi starting, not
 when the service merely restarts) it shows a boarding pass for a couple of minutes, then the radar takes over. The card
-shows the passenger, the destination, the gate, a message and its signature. The date
+shows the passenger, the destination, the gate, a message and its signature, and if you
+like a flight number and a seat. The date
 appears once the Pi has set its clock from the network, since it has no clock of its own;
 the card is redrawn to add it.
 
-![A boarding pass for the passenger ALEX from ZRH to WINTERTHUR, gate A1, with the message "Enjoy watching the planes", rendered from invented sample values](images/welcome.png)
+![A boarding pass for the passenger ALEX on flight ZA 101 from ZRH to WINTERTHUR, gate A1, seat 12A, with the message "Enjoy watching the planes", rendered from invented sample values](images/welcome.png)
 
 <sub>Rendered from invented sample values.</sub>
 
