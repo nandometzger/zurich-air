@@ -417,6 +417,18 @@ def test_preview_welcome_scene(tmp_path):
     assert (tmp_path / "welcome@2x.png").exists()
 
 
+def test_preview_welcome_scene_shows_flight_and_seat(tmp_path, recorded_text):
+    config = tmp_path / "config.toml"
+    config.write_text('[welcome]\npassenger = "ALEX"\nflight = "ZA 101"\nseat = "12A"\n')
+    assert (
+        main(["preview", "--scene", "welcome", "--config", str(config), "--out", str(tmp_path)])
+        == 0
+    )
+    texts = [d.text for d in recorded_text if d.module == "welcome"]
+    assert {"FLIGHT", "ZA 101", "SEAT", "12A"} <= set(texts)
+    assert (tmp_path / "welcome.png").exists()
+
+
 def test_preview_all_stays_the_traffic_scenes(tmp_path):
     assert main(["preview", "--out", str(tmp_path)]) == 0
     assert not (tmp_path / "welcome.png").exists()

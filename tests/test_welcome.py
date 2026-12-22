@@ -18,11 +18,12 @@ from zurich_air.config import (
 )
 from zurich_air.data import synthetic
 from zurich_air.rendering import fit
-from zurich_air.rendering.fonts import font, text_width
-from zurich_air.rendering.layout import CALLSIGN
+from zurich_air.rendering.fonts import cap_height, font, text_width
+from zurich_air.rendering.layout import CALLSIGN, TINY
 from zurich_air.rendering.welcome import (
     FROM_ROOM,
     SAMPLE,
+    VALUE_DROP,
     Card,
     barcode,
     card_date,
@@ -39,6 +40,15 @@ PLAIN = WelcomeConfig(passenger="ALEX", destination="WINTERTHUR", gate="A1",
 def card_texts(recorded_text, config, welcome, now) -> list[str]:
     render_welcome(config, welcome, now)
     return [d.text for d in recorded_text if d.module == "welcome"]
+
+
+def flown(**changes) -> WelcomeConfig:
+    """The plain card with a flight and a seat (and *changes*)."""
+    return dataclasses.replace(PLAIN, **{"flight": "ZA 101", "seat": "12A", **changes})
+
+
+def has_ink(image) -> bool:
+    return image.getextrema()[0] == 0
 
 
 def test_card_is_a_deterministic_one_bit_frame():
@@ -89,6 +99,127 @@ def test_the_widest_texts_stay_on_their_side_of_the_perforation(recorded_text):
     for d in recorded_text:
         assert card.outline.left < d.left and d.right < card.outline.right, d
         assert d.right < card.perforation or d.left > card.perforation, d
+
+
+def test_flight_and_seat_have_their_own_columns(recorded_text):
+    render_welcome(Config(), flown(), T)
+    drawn = {(d.text, d.x, d.baseline) for d in recorded_text}
+    card = Card.for_size(400, 300)
+    row = card.label_baseline
+    assert {
+        ("PASSENGER", card.main.left, row(0)),
+        ("FLIGHT", card.to_column, row(0)),
+        ("ZA 101", card.to_column, row(0) + VALUE_DROP),
+        ("DATE", card.main.left, row(2)),
+        ("GATE", card.to_column, row(2)),
+        ("SEAT", card.seat_column, row(2)),
+        ("12A", card.seat_column, row(2) + VALUE_DROP),
+        ("GATE", card.stub.left, row(0)),  # GATE and SEAT side by side on the stub
+        ("A1", card.stub.left, row(0) + VALUE_DROP),
+        ("SEAT", card.stub_seat_column, row(0)),
+        ("12A", card.stub_seat_column, row(0) + VALUE_DROP),
+    } <= drawn
+    assert card.to_column < card.seat_column < card.main.right
+    assert card.stub.left < card.stub_seat_column < card.stub.right
+
+
+def test_without_a_date_gate_and_seat_move_left(recorded_text):
+    texts = card_texts(recorded_text, Config(), flown(), None)
+    drawn = {(d.text, d.x, d.baseline) for d in recorded_text}
+    card = Card.for_size(400, 300)
+    row = card.label_baseline(2)
+    assert {
+        ("GATE", card.main.left, row),
+        ("A1", card.main.left, row + VALUE_DROP),
+        ("SEAT", card.to_column, row),
+        ("12A", card.to_column, row + VALUE_DROP),
+    } <= drawn
+    assert "DATE" not in texts
+
+
+def test_an_empty_flight_or_seat_leaves_its_column_out(recorded_text):
+    texts = card_texts(recorded_text, Config(), flown(seat=""), T)
+    assert "FLIGHT" in texts and "ZA 101" in texts and "SEAT" not in texts
+    recorded_text.clear()
+    texts = card_texts(recorded_text, Config(), flown(flight=" "), T)
+    assert "FLIGHT" not in texts and texts.count("SEAT") == texts.count("12A") == 2
+
+
+def test_flight_and_seat_only_add_ink_in_their_boxes():
+    card = Card.for_size(400, 300)
+    row = card.label_baseline
+    top, bottom = cap_height(font(TINY)), VALUE_DROP + 3  # label cap height, value baseline
+    boxes = {
+        "flight": (card.to_column, row(0) - top, card.main.right, row(0) + bottom),
+        "seat": (card.seat_column, row(2) - top, card.main.right, row(2) + bottom),
+        "stub seat": (card.stub_seat_column, row(0) - top, card.stub.right, row(0) + bottom),
+    }
+    plain, full = render_welcome(Config(), PLAIN, T), render_welcome(Config(), flown(), T)
+    for name, box in boxes.items():
+        assert not has_ink(plain.crop(box)), name
+        assert has_ink(full.crop(box)), name
+        plain.paste(1, box)
+        full.paste(1, box)
+    assert plain.tobytes() == full.tobytes()  # nothing else moves
+
+
+def test_the_barcode_ignores_flight_and_seat():
+    card = Card.for_size(400, 300)
+    top = card.label_baseline(1) - cap_height(font(TINY))  # where the barcode starts
+    box = (card.stub.left, top, card.stub.right, card.stub.bottom)
+    plain = render_welcome(Config(), PLAIN, T).crop(box)
+    assert has_ink(plain)
+    assert render_welcome(Config(), flown(), T).crop(box).tobytes() == plain.tobytes()
+    assert render_welcome(Config(), flown(), None).crop(box).tobytes() == plain.tobytes()
+
+
+@pytest.mark.parametrize("now", [T, None], ids=["dated", "no date"])
+def test_the_widest_flight_and_seat_touch_nothing(recorded_text, now):
+    widest = flown(passenger="W" * 9, flight="W" * 11, gate="WW", seat="WW")
+    assert welcome_problems(Config(), widest) == []
+    render_welcome(Config(), widest, now)
+    card = Card.for_size(400, 300)
+    for a, b in itertools.combinations(recorded_text, 2):
+        if a.baseline == b.baseline:
+            assert a.right < b.left or b.right < a.left, (a, b)
+    for d in recorded_text:
+        assert d.right <= card.main.right or card.stub.left <= d.left < d.right <= card.stub.right
+
+
+def test_realistic_flights_and_seats_fit():
+    flights, seats, gates = ("ZA 2412", "LX 1612", "WW 8888"), ("12A", "88K"), ("A12", "A17", "H88")
+    for flight, seat, gate in itertools.product(flights, seats, gates):
+        welcome = flown(passenger="CHRISTOPHER", flight=flight, seat=seat, gate=gate)
+        assert welcome_problems(Config(), welcome) == [], welcome
+
+
+@pytest.mark.parametrize(
+    ("changes", "key"),
+    [
+        ({"flight": "W" * 12}, "welcome.flight"),
+        ({"seat": "W" * 3}, "welcome.seat"),
+        ({"gate": "W" * 3}, "welcome.gate"),
+        ({"passenger": "W" * 10}, "welcome.passenger"),
+    ],
+)
+def test_a_flight_or_seat_too_wide_is_a_problem(changes, key):
+    assert [k for k, _ in welcome_problems(Config(), flown(**changes))] == [key]
+
+
+def test_passenger_and_gate_have_less_room_beside_flight_and_seat():
+    wide = dataclasses.replace(PLAIN, passenger="W" * 10, gate="W" * 3)
+    assert welcome_problems(Config(), wide) == []
+    problems = dict(welcome_problems(Config(), flown(passenger="W" * 10, gate="W" * 3)))
+    assert problems == {
+        "welcome.passenger": "'WWWWWWWWWW' is 130 px wide; the card has room for 118 px "
+        "beside the flight",
+        "welcome.gate": "'WWW' is 39 px wide; the card has room for 27 px beside the seat",
+    }
+
+
+def test_a_seat_too_wide_is_a_config_error():
+    with pytest.raises(ConfigError, match=r"^welcome\.seat: 'WWW' is 39 px wide"):
+        Config(welcome=flown(seat="W" * 3))
 
 
 def test_every_date_fits_its_column():

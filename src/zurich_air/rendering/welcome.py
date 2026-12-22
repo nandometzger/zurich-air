@@ -4,21 +4,23 @@ At 400 x 300 px::
 
       6 ╭──────────────────────────────────────╮──────────╮
         │▓BOARDING PASS▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓┊▓▓▓▓✈▓▓▓▓▓│  black band
-     52 │ PASSENGER                            ┊ GATE     │  labels TINY,
-        │ ALEX                                 ┊ A1       │  values CALLSIGN bold
+     52 │ PASSENGER          FLIGHT            ┊ GATE SEAT│  labels TINY,
+        │ ALEX               ZA 101            ┊ A1   12A │  values CALLSIGN bold
      96 │ FROM               TO                ┊ ════════ │
         │ ZRH ··········✈    WINTERTHUR        ┊ ════════ │  barcode down the stub
-    140 │ DATE               GATE              ┊ ════════ │
-        │ 24 DEC 2026        A1                ┊ ════════ │
+    140 │ DATE               GATE     SEAT     ┊ ════════ │
+        │ 24 DEC 2026        A1       12A      ┊ ════════ │
     172 ├──────────────────────────────────────┊ ════════ │
         │ Enjoy watching the planes            ┊ ════════ │  message, up to 3 lines
         │                                — SAM ┊ ════════ │  and signature, centred
     294 ╰──────────────────────────────────────╯──────────╯
                                           310: perforation
 
-Labels are aviation English (BOARDING PASS, PASSENGER, FROM, TO, DATE, GATE); the message
-keeps the case and language it was written in. Every value is checked against its box at
-load time (see :func:`welcome_problems`), so nothing on the card is ever clipped.
+FLIGHT and SEAT are optional: without them their columns are left out, and the card is the
+same as before they existed. Labels are aviation English (BOARDING PASS, PASSENGER, FLIGHT,
+FROM, TO, DATE, GATE, SEAT); the message keeps the case and language it was written in.
+Every value is checked against its box at load time (see :func:`welcome_problems`), so
+nothing on the card is ever clipped.
 """
 
 from __future__ import annotations
@@ -58,6 +60,9 @@ ROW_PITCH = 44  # one label-and-value row to the next
 RULE_DROP = 14  # last value's baseline to the rule above the message
 FROM_ROOM = 96  # px for the FROM and DATE values: the widest date is 93 px
 PLANE_ROOM = 34  # px between the FROM and TO columns, for the aeroplane
+FIELD_GAP = 12  # px at least from a value to the next column: two word spaces, not one name
+STUB_GATE_ROOM = 27  # px for the gate beside the seat on the stub: "A17" is 27 px
+STUB_GAP = 5  # then SEAT, with 28 px for "88A" up to the stub's edge
 PLANE_LENGTH = 15
 PATH_DOT_SPACING = 3  # the dotted flight path from FROM towards the aeroplane
 MESSAGE_PITCH = 17  # baseline to baseline
@@ -87,7 +92,9 @@ class Card:
     perforation: int  # x of the tear line
     main: Box  # text area left of the perforation
     stub: Box  # text area right of it
-    to_column: int  # x where the TO and GATE columns start
+    to_column: int  # x where the FLIGHT, TO and GATE columns start
+    seat_column: int  # x of SEAT beside GATE in the last row
+    stub_seat_column: int  # x of SEAT beside GATE on the stub
     first_label: int  # baseline of the first row's label
 
     @classmethod
@@ -100,20 +107,35 @@ class Card:
         )
         stub = Box(perforation + MARGIN, band_bottom, outline.right - MARGIN, main.bottom)
         to_column = main.left + FROM_ROOM + PLANE_ROOM
+        seat_column = (to_column + main.right) // 2  # halfway to the rule's end, as in print
+        stub_seat_column = stub.left + STUB_GATE_ROOM + STUB_GAP
         first_label = band_bottom + FIRST_LABEL_DROP
-        return cls(outline, band_bottom, perforation, main, stub, to_column, first_label)
+        return cls(
+            outline, band_bottom, perforation, main, stub, to_column, seat_column,
+            stub_seat_column, first_label,
+        )  # fmt: skip
 
     def label_baseline(self, row: int) -> int:
         return self.first_label + row * ROW_PITCH
 
-    def rooms(self) -> dict[str, int]:
-        """Width in px that each field's value may take."""
+    def rooms(self, *, flight: bool = False, seat: bool = False) -> dict[str, int]:
+        """Width in px that each field's value may take.
+
+        A *flight* on the card leaves the passenger less room, a *seat* the gate (on the
+        card and on the stub). Without a date, GATE and SEAT move left and have more.
+        """
         to_room = self.main.right - self.to_column
+        beside_flight = self.to_column - self.main.left - FIELD_GAP
+        beside_seat = min(self.seat_column - self.to_column - FIELD_GAP, STUB_GATE_ROOM)
         return {
-            "passenger": self.main.width,
+            "passenger": beside_flight if flight else self.main.width,
+            "flight": to_room,
             "origin": FROM_ROOM,
             "destination": to_room,
-            "gate": min(to_room, self.stub.width),
+            "gate": beside_seat if seat else min(to_room, self.stub.width),
+            "seat": min(
+                self.main.right - self.seat_column, self.stub.right - self.stub_seat_column
+            ),
             "signed": self.main.width - SIGNATURE_DASH - SIGNATURE_GAP,
             "message": self.main.width,
         }
@@ -173,6 +195,8 @@ def welcome_fields(config: Config, welcome: WelcomeConfig) -> dict[str, str]:
         "gate": filled(welcome.gate).upper(),
         "message": filled(welcome.message),
         "signed": filled(welcome.signed).upper(),
+        "flight": filled(welcome.flight).upper(),
+        "seat": filled(welcome.seat).upper(),
     }
 
 
@@ -189,15 +213,21 @@ def message_lines(message: str, width: int) -> list[str] | None:
     return lines
 
 
+_BESIDE = {"passenger": "flight", "gate": "seat"}  # the field that narrows each one's room
+
+
 def welcome_problems(config: Config, welcome: WelcomeConfig) -> list[tuple[str, str]]:
     """``("welcome.<field>", problem)`` for each text that does not fit on the card."""
     card = Card.for_size(config.display.width, config.display.height)
-    rooms, fields = card.rooms(), welcome_fields(config, welcome)
+    fields = welcome_fields(config, welcome)
+    rooms = card.rooms(flight=bool(fields["flight"]), seat=bool(fields["seat"]))
     found = []
-    for key in ("passenger", "origin", "destination", "gate", "signed"):
+    for key in ("passenger", "flight", "origin", "destination", "gate", "seat", "signed"):
         needed = text_width(fields[key], _value_face())
         if needed > rooms[key]:
             problem = f"{fields[key]!r} is {needed} px wide; the card has room for {rooms[key]} px"
+            if key in _BESIDE and fields[_BESIDE[key]]:
+                problem += f" beside the {_BESIDE[key]}"
             found.append((f"welcome.{key}", problem))
     lines = message_lines(fields["message"], rooms["message"])
     if lines is None or len(lines) > MESSAGE_LINES:
@@ -231,14 +261,20 @@ def render_welcome(config: Config, welcome: WelcomeConfig, now: datetime | None)
         draw_text(draw, x, baseline + VALUE_DROP, value, values)
 
     field(main.left, 0, "PASSENGER", fields["passenger"])
+    if fields["flight"]:
+        field(card.to_column, 0, "FLIGHT", fields["flight"])
     field(main.left, 1, "FROM", fields["origin"])
     field(card.to_column, 1, "TO", fields["destination"])
     _draw_flight_path(image, draw, card, text_width(fields["origin"], values))
-    if now is None:  # GATE moves left rather than leave a gap where the date would be
-        field(main.left, 2, "GATE", fields["gate"])
-    else:
-        field(main.left, 2, "DATE", card_date(now, config.location.timezone))
-        field(card.to_column, 2, "GATE", fields["gate"])
+    # DATE, GATE, SEAT: without a date GATE and SEAT move left rather than leave a gap
+    last_row = [("GATE", fields["gate"])]
+    if now is not None:
+        last_row.insert(0, ("DATE", card_date(now, config.location.timezone)))
+    if fields["seat"]:
+        last_row.append(("SEAT", fields["seat"]))
+    columns = (main.left, card.to_column, card.seat_column)
+    for x, (label, value) in zip(columns, last_row, strict=False):  # as many as there are
+        field(x, 2, label, value)
 
     _draw_message(draw, card, fields["message"], fields["signed"])
     _draw_stub(draw, card, fields)
@@ -316,11 +352,19 @@ def _draw_message(draw: ImageDraw.ImageDraw, card: Card, message: str, signed: s
 
 
 def _draw_stub(draw: ImageDraw.ImageDraw, card: Card, fields: dict[str, str]) -> None:
-    """The stub: the gate again, and a barcode down to the bottom."""
-    stub, labels = card.stub, _label_face()
+    """The stub: the gate (and the seat beside it) again, and a barcode down to the bottom.
+
+    The barcode comes from the passenger, the route and the gate, not from the flight or
+    the seat, so that it stays the same as on a printed copy of the card.
+    """
+    stub, labels, values = card.stub, _label_face(), _value_face()
     baseline = card.label_baseline(0)
-    draw_text(draw, stub.left, baseline, "GATE", labels, tracking=TRACKING)
-    draw_text(draw, stub.left, baseline + VALUE_DROP, fields["gate"], _value_face())
+    columns = [(stub.left, "GATE", fields["gate"])]
+    if fields["seat"]:
+        columns.append((card.stub_seat_column, "SEAT", fields["seat"]))
+    for x, label, value in columns:
+        draw_text(draw, x, baseline, label, labels, tracking=TRACKING)
+        draw_text(draw, x, baseline + VALUE_DROP, value, values)
     top = card.label_baseline(1) - cap_height(labels)
     seed = "/".join(fields[key] for key in ("passenger", "origin", "destination", "gate"))
     for y, thickness in barcode(seed, stub.bottom - top):

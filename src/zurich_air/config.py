@@ -259,6 +259,8 @@ class WelcomeConfig:
     gate: str = "1"
     message: str = ""
     signed: str = ""
+    flight: str = ""  # such as "ZA 101"; empty leaves FLIGHT off the card
+    seat: str = ""  # such as "12A"; empty leaves SEAT off the card
     duration_s: float = 120.0
 
 
@@ -662,7 +664,8 @@ def _placeholders_or_none(text: str) -> set[str]:
 
 
 def _validate_welcome(welcome: WelcomeConfig, name: str) -> None:
-    for field_name in ("passenger", "origin", "destination", "gate", "message", "signed"):
+    texts = ("passenger", "origin", "destination", "gate", "message", "signed", "flight", "seat")
+    for field_name in texts:
         _check_text(f"welcome.{field_name}", getattr(welcome, field_name), {"name"}, name)
     if not welcome.passenger.strip():
         raise ConfigError("welcome.passenger must not be empty")
