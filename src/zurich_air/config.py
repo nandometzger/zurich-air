@@ -257,7 +257,7 @@ class WelcomeConfig:
     origin: str = ""
     destination: str = ""
     gate: str = "1"
-    message: str = ""
+    message: str = ""  # up to three lines; "\n" starts a new one
     signed: str = ""
     flight: str = ""  # such as "ZA 101"; empty leaves FLIGHT off the card
     seat: str = ""  # such as "12A"; empty leaves SEAT off the card

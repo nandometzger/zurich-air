@@ -201,15 +201,22 @@ def welcome_fields(config: Config, welcome: WelcomeConfig) -> dict[str, str]:
 
 
 def message_lines(message: str, width: int) -> list[str] | None:
-    """*message* word-wrapped into lines of *width* px; ``None`` if a word is wider."""
+    """*message* word-wrapped into lines of *width* px; ``None`` if a word is wider.
+
+    A line break in *message* starts a new line: each paragraph is wrapped on its own,
+    and an empty one is kept as an empty line.
+    """
     face, lines = _message_face(), []
-    for word in message.split():
-        if text_width(word, face) > width:
-            return None
-        if lines and text_width(f"{lines[-1]} {word}", face) <= width:
-            lines[-1] += f" {word}"
-        else:
-            lines.append(word)
+    for paragraph in message.splitlines():
+        wrapped: list[str] = []
+        for word in paragraph.split():
+            if text_width(word, face) > width:
+                return None
+            if wrapped and text_width(f"{wrapped[-1]} {word}", face) <= width:
+                wrapped[-1] += f" {word}"
+            else:
+                wrapped.append(word)
+        lines += wrapped or [""]
     return lines
 
 
@@ -341,7 +348,8 @@ def _draw_message(draw: ImageDraw.ImageDraw, card: Card, message: str, signed: s
     top = rule_y + 1 + (main.bottom - rule_y - 1 - height) // 2
     baseline = top + cap_height(face)
     for line in lines:
-        draw_text(draw, main.left, baseline, line, face)
+        if line:  # an empty line only leaves a gap
+            draw_text(draw, main.left, baseline, line, face)
         baseline += MESSAGE_PITCH
     if signed:
         baseline = top + height

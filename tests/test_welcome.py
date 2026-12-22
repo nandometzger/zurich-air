@@ -22,11 +22,13 @@ from zurich_air.rendering.fonts import cap_height, font, text_width
 from zurich_air.rendering.layout import CALLSIGN, TINY
 from zurich_air.rendering.welcome import (
     FROM_ROOM,
+    MESSAGE_PITCH,
     SAMPLE,
     VALUE_DROP,
     Card,
     barcode,
     card_date,
+    message_lines,
     render_welcome,
     welcome_fields,
     welcome_problems,
@@ -287,6 +289,42 @@ def test_wrapped_message_is_drawn_line_by_line(recorded_text):
                        T)  # fmt: skip
     lines = [t for t in texts if t.startswith("Enjoy")]
     assert 2 <= len(lines) <= 3 and " ".join(lines) == " ".join(["Enjoy"] * 12)
+
+
+def test_message_breaks_lines_where_it_says_so():
+    assert message_lines("Happy holidays!\nEnjoy watching the aircraft.", 280) == [
+        "Happy holidays!",
+        "Enjoy watching the aircraft.",
+    ]
+    assert message_lines("Hi\r\nthere", 280) == ["Hi", "there"]
+    assert message_lines("Hi\n\nSAM", 280) == ["Hi", "", "SAM"]  # an empty line stays
+
+
+def test_each_paragraph_wraps_on_its_own():
+    long = "Enjoy " * 12
+    assert len(message_lines(long, 280)) == 2
+    assert message_lines(f"Hi\n{long}", 280) == ["Hi", *message_lines(long, 280)]
+    assert message_lines("Hi\n" + "W" * 40, 280) is None  # a word wider than a line
+
+
+def test_line_breaks_count_towards_the_three_lines():
+    assert welcome_problems(Config(), dataclasses.replace(PLAIN, message="One\ntwo\nthree")) == []
+    for message in ("One\ntwo\nthree\nfour", "One\n\n\nfour", "Hi\n" + "Enjoy " * 12 + "\nSAM"):
+        problems = welcome_problems(Config(), dataclasses.replace(PLAIN, message=message))
+        assert [key for key, _ in problems] == ["welcome.message"], message
+
+
+def test_a_line_break_in_the_toml_starts_a_new_line(tmp_path, recorded_text):
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '[welcome]\npassenger = "ALEX"\nmessage = "Happy holidays!\\n\\nEnjoy the aircraft."\n'
+    )
+    config = load_config(path)
+    render_welcome(config, config.welcome, T)
+    lines = [d for d in recorded_text if d.text in ("Happy holidays!", "Enjoy the aircraft.")]
+    assert [d.text for d in lines] == ["Happy holidays!", "Enjoy the aircraft."]
+    assert lines[1].baseline - lines[0].baseline == 2 * MESSAGE_PITCH  # past the empty line
+    assert "" not in [d.text for d in recorded_text]
 
 
 def test_fit_checks_the_card_only_when_there_is_one():
