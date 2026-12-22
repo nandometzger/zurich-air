@@ -23,6 +23,8 @@ from zurich_air.rendering.layout import CALLSIGN, TINY
 from zurich_air.rendering.welcome import (
     FROM_ROOM,
     MESSAGE_PITCH,
+    NOTCH_RADIUS,
+    PERFORATION_STEP,
     SAMPLE,
     VALUE_DROP,
     Card,
@@ -223,6 +225,17 @@ def test_passenger_and_gate_have_less_room_beside_flight_and_seat():
 def test_a_seat_too_wide_is_a_config_error():
     with pytest.raises(ConfigError, match=r"^welcome\.seat: 'WWW' is 39 px wide"):
         Config(welcome=flown(seat="W" * 3))
+
+
+def test_the_tear_line_crosses_the_band_in_white_dots():
+    card = Card.for_size(400, 300)
+    image = render_welcome(Config(), SAMPLE, T)
+    x, first = card.perforation, card.outline.top + NOTCH_RADIUS + 2  # below the notch
+    assert image.getpixel((x, card.outline.top + NOTCH_RADIUS - 1)) == 255  # the notch
+    for y in range(first, card.band_bottom + 3 * PERFORATION_STEP):
+        dot = (y - first) % PERFORATION_STEP == 0
+        in_band = y < card.band_bottom
+        assert image.getpixel((x, y)) == (255 if dot == in_band else 0), y
 
 
 def test_every_date_fits_its_column():
