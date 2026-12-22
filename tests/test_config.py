@@ -313,6 +313,13 @@ def test_personal_days_countdowns_and_welcome_load(tmp_path):
     )
 
 
+def test_welcome_flight_and_seat_load_and_default_to_empty(tmp_path):
+    assert (WelcomeConfig().flight, WelcomeConfig().seat) == ("", "")
+    path = tmp_path / "config.toml"
+    path.write_text('[welcome]\npassenger = "ALEX"\nflight = "ZA 101"\nseat = "12A"\n')
+    assert load_config(path).welcome == WelcomeConfig(passenger="ALEX", flight="ZA 101", seat="12A")
+
+
 def test_manual_contact_loads(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text('[manual]\ncontact = "Ask Sam"\n')
@@ -441,6 +448,10 @@ def test_rotation_interval_is_only_checked_when_rotating(tmp_path):
         ('[welcome]\nmessage = "Hi"\n', "welcome.passenger"),
         ('[welcome]\npassenger = "ALEX"\nduration_s = 5\n', "welcome.duration_s"),
         ('[welcome]\npassenger = "{name}"\n', "welcome.passenger"),  # personal.name unset
+        ('[welcome]\npassenger = "ALEX"\nflight = "{name}"\n', "welcome.flight"),
+        ('[welcome]\npassenger = "ALEX"\nflight = "ZA {nr}"\n', "welcome.flight"),
+        ('[welcome]\npassenger = "ALEX"\nseat = 12\n', "welcome.seat"),  # not a string
+        ('[welcome]\npassenger = "ALEX"\nseat = "WWWWW"\n', "welcome.seat"),  # too wide
     ],
 )
 def test_invalid_personal_settings_name_the_key(tmp_path, toml, key):

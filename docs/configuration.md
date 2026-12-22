@@ -425,11 +425,16 @@ print the time it was last switched off.
 | `origin` | `""` | Where from. |
 | `destination` | `""` | Where to, for example `"WINTERTHUR"`. |
 | `gate` | `"1"` | The gate. Must not be empty. |
-| `message` | `""` | A line of text on the card. |
+| `flight` | `""` | A flight number such as `"ZA 101"`, shown as FLIGHT beside the passenger. Empty leaves it out. |
+| `seat` | `""` | A seat such as `"12A"`, shown as SEAT after the gate, on the card and on its stub. Empty leaves it out. |
+| `message` | `""` | Text on the card, wrapped to up to three lines. `\n` starts a new line, as in `"Happy holidays!\nEnjoy watching the planes"`. |
 | `signed` | `""` | A signature below the message. |
 | `duration_s` | `120.0` | Seconds the card stays: 10 to 3600. |
 
-Every text may use `{name}` only.
+Every text may use `{name}` only. Each one must fit its place on the card. A flight leaves
+the passenger a little less room, and a seat the gate; a seven-character flight number
+such as `LX 1612`, a seat such as `12A` and a gate such as `A12` fit together.
+`zurich-air doctor` names any text that does not fit.
 
 ### `[manual]`
 
@@ -566,7 +571,9 @@ text_one = "One day to the party"
 [welcome]
 passenger = "{name}"
 destination = "WINTERTHUR"
-message = "Enjoy watching the planes"
+flight = "ZA 101"
+seat = "12A"
+message = "Happy holidays!\nEnjoy watching the planes"
 signed = "SAM"
 ```
 

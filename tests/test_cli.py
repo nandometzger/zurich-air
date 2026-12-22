@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -414,7 +415,22 @@ def test_preview_welcome_scene(tmp_path):
     assert main(["preview", "--scene", "welcome", "--out", str(tmp_path), "--scale", "2"]) == 0
     with Image.open(tmp_path / "welcome.png") as image:
         assert image.size == (400, 300)
+        # without a [welcome] table: the sample card, pixel for pixel as before FLIGHT and SEAT
+        digest = hashlib.sha256(image.convert("1").tobytes()).hexdigest()
+    assert digest == "e07d46a09f9570adeed2679b583bdf86b4bf971d8d57e2a354ad22f7f475cc35"
     assert (tmp_path / "welcome@2x.png").exists()
+
+
+def test_preview_welcome_scene_shows_flight_and_seat(tmp_path, recorded_text):
+    config = tmp_path / "config.toml"
+    config.write_text('[welcome]\npassenger = "ALEX"\nflight = "ZA 101"\nseat = "12A"\n')
+    assert (
+        main(["preview", "--scene", "welcome", "--config", str(config), "--out", str(tmp_path)])
+        == 0
+    )
+    texts = [d.text for d in recorded_text if d.module == "welcome"]
+    assert {"FLIGHT", "ZA 101", "SEAT", "12A"} <= set(texts)
+    assert (tmp_path / "welcome.png").exists()
 
 
 def test_preview_all_stays_the_traffic_scenes(tmp_path):
