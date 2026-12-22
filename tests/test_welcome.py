@@ -73,8 +73,13 @@ def test_card_is_a_deterministic_one_bit_frame():
             T,
             "d06a914558c92e9d9dcf164940eca7c03d99ff7f6e99c40b671a454e753448e4",
         ),
+        (
+            WelcomeConfig(passenger="ALEX", signed="SAM"),  # no message: no empty line
+            T,
+            "ee0b5a2e4363f16691dabf1cfc343cdbd638e21e12884b4c5b338f701f617cfd",
+        ),
     ],
-    ids=["sample", "no date", "minimal"],
+    ids=["sample", "no date", "minimal", "signed only"],
 )
 def test_the_card_is_unchanged_pixel_for_pixel(welcome, now, digest):
     image = render_welcome(Config(), welcome, now)
@@ -308,6 +313,12 @@ def test_wrapped_message_is_drawn_line_by_line(recorded_text):
                        T)  # fmt: skip
     lines = [t for t in texts if t.startswith("Enjoy")]
     assert 2 <= len(lines) <= 3 and " ".join(lines) == " ".join(["Enjoy"] * 12)
+
+
+def test_only_a_line_feed_starts_a_new_line():
+    pasted = "Hi\x0bthere\x0cand\x85a\u2028happy\u2029day"  # other separators, as pasted
+    assert message_lines(pasted, 280) == ["Hi there and a happy day"]
+    assert message_lines("", 280) == []
 
 
 def test_message_breaks_lines_where_it_says_so():

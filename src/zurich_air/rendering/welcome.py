@@ -203,11 +203,13 @@ def welcome_fields(config: Config, welcome: WelcomeConfig) -> dict[str, str]:
 def message_lines(message: str, width: int) -> list[str] | None:
     """*message* word-wrapped into lines of *width* px; ``None`` if a word is wider.
 
-    A line break in *message* starts a new line: each paragraph is wrapped on its own,
-    and an empty one is kept as an empty line.
+    A line feed (``\\n`` or ``\\r\\n``) in *message* starts a new line: each paragraph is
+    wrapped on its own, and an empty one is kept as an empty line. Other separators, such
+    as U+2028 pasted from elsewhere, count as spaces.
     """
     face, lines = _message_face(), []
-    for paragraph in message.splitlines():
+    paragraphs = message.replace("\r\n", "\n").split("\n") if message else []
+    for paragraph in paragraphs:
         wrapped: list[str] = []
         for word in paragraph.split():
             if text_width(word, face) > width:
