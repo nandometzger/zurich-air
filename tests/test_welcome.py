@@ -1,6 +1,7 @@
 """The welcome card: a boarding pass with the configured fields, a message and a barcode."""
 
 import dataclasses
+import hashlib
 import itertools
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -31,6 +32,8 @@ from zurich_air.rendering.welcome import (
 )
 
 T = synthetic.TIMESTAMP
+PLAIN = WelcomeConfig(passenger="ALEX", destination="WINTERTHUR", gate="A1",
+                      message="Enjoy watching the planes", signed="SAM")  # fmt: skip
 
 
 def card_texts(recorded_text, config, welcome, now) -> list[str]:
@@ -42,6 +45,26 @@ def test_card_is_a_deterministic_one_bit_frame():
     image = render_welcome(Config(), SAMPLE, T)
     assert image.mode == "1" and image.size == (400, 300)
     assert image.tobytes() == render_welcome(Config(), SAMPLE, T).tobytes()
+
+
+# SHA-256 of the 1-bit frames as main drew them before FLIGHT and SEAT existed (e34666b):
+# without them, the card stays the same pixel for pixel.
+@pytest.mark.parametrize(
+    ("welcome", "now", "digest"),
+    [
+        (PLAIN, T, "e07d46a09f9570adeed2679b583bdf86b4bf971d8d57e2a354ad22f7f475cc35"),
+        (PLAIN, None, "8db21ad1476fb20b4beea158f5bd09e61c37c3cffb1a5f1e442d3d164d1b4fd0"),
+        (
+            WelcomeConfig(passenger="ALEX"),
+            T,
+            "d06a914558c92e9d9dcf164940eca7c03d99ff7f6e99c40b671a454e753448e4",
+        ),
+    ],
+    ids=["sample", "no date", "minimal"],
+)
+def test_the_card_is_unchanged_pixel_for_pixel(welcome, now, digest):
+    image = render_welcome(Config(), welcome, now)
+    assert hashlib.sha256(image.tobytes()).hexdigest() == digest
 
 
 def test_card_shows_the_boarding_pass_fields(recorded_text):
